@@ -3,35 +3,29 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import errno
+import io
 import os
 import re
 import sys
 from collections.abc import Iterable, Sequence
-from datetime import date
 from pathlib import Path
 
 from busdays import __version__
+from busdays._arguments import Parser
 from busdays._calendar import Calendar
+from busdays._holiday_io import parse_date, read_holidays
 from busdays._roll import Roll, parse_roll
-
-BOM = chr(0xFEFF)
-
-
-def _day(text: str) -> date:
-    try:
-        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
-            return date.fromisoformat(text)
-    except ValueError:
-        pass
-    raise argparse.ArgumentTypeError(f"not an ISO date (YYYY-MM-DD): {text!r}")
 
 
 def _count(text: str) -> int:
     if not re.fullmatch(r"[+-]?[0-9]+", text):
-        raise argparse.ArgumentTypeError(f"not a whole number: {text!r}")
-    return int(text)
+        raise argparse.ArgumentTypeError("not a whole number")
+    digits = text.lstrip("+-").lstrip("0") or "0"
+    # Any larger offset necessarily leaves the supported date range.
+    if len(digits) > 7:
+        raise argparse.ArgumentTypeError("the result falls outside years 1 to 9999")
+    return int(("-" if text.startswith("-") else "") + digits)
 
 
 def _roll(text: str) -> Roll:
@@ -43,64 +37,52 @@ def _roll(text: str) -> Roll:
 
 def _weekend(text: str) -> tuple[int, ...]:
     if not re.fullmatch(r"([0-6](,[0-6])*)?", text):
-        raise argparse.ArgumentTypeError(f"weekend must be weekday numbers like 5,6: {text!r}")
+        raise argparse.ArgumentTypeError("weekend must be weekday numbers like 5,6")
     return tuple(int(part) for part in text.split(",") if part)
 
 
-def _common() -> argparse.ArgumentParser:
-    common = argparse.ArgumentParser(add_help=False)
+def _common() -> Parser:
+    common = Parser(add_help=False)
     week = common.add_mutually_exclusive_group()
     week.add_argument("--weekend", type=_weekend, help="days off, Monday=0 (default: 5,6)")
     week.add_argument("--weekmask", help='working days, "1111100" or "Sun Mon Tue Wed Thu"')
     common.add_argument(
         "--holidays", type=Path, action="append", default=[], help="file of ISO dates, one per line"
     )
-    common.add_argument("--holiday", type=_day, action="append", default=[], help="one ISO date")
+    common.add_argument(
+        "--holiday", type=parse_date, action="append", default=[], help="one ISO date"
+    )
     return common
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="busdays", description="Business-day arithmetic.")
+    parser = Parser(
+        prog="busdays",
+        description="Business-day arithmetic. At most 4096 arguments; use files for large sets.",
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     common = [_common()]
     add = commands.add_parser("add", parents=common, help="add N business days to DATE")
-    add.add_argument("date", type=_day)
+    add.add_argument("date", type=parse_date)
     add.add_argument("n", type=_count)
     add.add_argument("--roll", type=_roll, help="roll DATE first (following, preceding, ...)")
     count = commands.add_parser("count", parents=common, help="count business days in [A, B)")
-    count.add_argument("a", type=_day)
-    count.add_argument("b", type=_day)
+    count.add_argument("a", type=parse_date)
+    count.add_argument("b", type=parse_date)
     adjust = commands.add_parser("roll", parents=common, help="move DATE to a business day")
-    adjust.add_argument("date", type=_day)
+    adjust.add_argument("date", type=parse_date)
     adjust.add_argument("convention", type=_roll, nargs="?", default=Roll.FOLLOWING)
     check = commands.add_parser("is", parents=common, help="exit 0 if DATE is a business day")
-    check.add_argument("date", type=_day)
+    check.add_argument("date", type=parse_date)
     listing = commands.add_parser("list", parents=common, help="list business days in [A, B)")
-    listing.add_argument("a", type=_day)
-    listing.add_argument("b", type=_day)
+    listing.add_argument("a", type=parse_date)
+    listing.add_argument("b", type=parse_date)
     return parser
 
 
-def _read_holidays(paths: Sequence[Path]) -> list[date]:
-    if sum(str(path) == "-" for path in paths) > 1:
-        raise ValueError("standard input can be given as --holidays only once")
-    found: list[date] = []
-    for path in paths:
-        text = sys.stdin.read() if str(path) == "-" else path.read_text(encoding="utf-8")
-        # Windows editors often save a byte order mark at the start of the file.
-        for number, line in enumerate(text.lstrip(BOM).splitlines(), 1):
-            entry = line.split("#", 1)[0].strip()
-            if entry:
-                try:
-                    found.append(_day(entry))
-                except argparse.ArgumentTypeError as error:
-                    raise ValueError(f"{path}:{number}: {error}") from None
-    return found
-
-
 def _calendar(args: argparse.Namespace) -> Calendar:
-    holidays = [*args.holiday, *_read_holidays(args.holidays)]
+    holidays = [*args.holiday, *read_holidays(args.holidays)]
     if args.weekmask is not None:
         return Calendar.from_weekmask(args.weekmask, holidays)
     return Calendar((5, 6) if args.weekend is None else args.weekend, holidays)
@@ -120,26 +102,43 @@ def _answer(args: argparse.Namespace) -> tuple[Iterable[object], int]:
     return calendar.business_days(args.a, args.b), 0
 
 
+def _discard_stdout() -> None:
+    try:
+        descriptor = sys.stdout.fileno()
+    except (AttributeError, io.UnsupportedOperation, ValueError):
+        sys.stdout = io.StringIO()
+    else:
+        # Keep interpreter shutdown from flushing the broken pipe a second time.
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), descriptor)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    """Entry point for ``busdays`` and ``python -m busdays``; returns the exit code."""
+    """Entry point for the console script and module."""
     parser = _parser()
-    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    arguments = sys.argv[1:] if argv is None else argv
+    # Bound argparse's repeated-option copying before it starts parsing.
+    if len(arguments) > 4096:
+        parser.error("expected at most 4096 arguments; use holiday files for large sets")
     try:
-        lines, code = _answer(args)
-    except (ValueError, OverflowError, OSError) as error:
-        print(f"busdays: error: {error}", file=sys.stderr)
-        return 2
-    try:
+        try:
+            args = parser.parse_args(arguments)
+        except SystemExit as error:
+            if error.code == 0:
+                sys.stdout.flush()
+            raise
+        try:
+            lines, code = _answer(args)
+        except (ValueError, OverflowError, OSError) as error:
+            print(f"busdays: error: {error}", file=sys.stderr)
+            return 2
         for line in lines:
             print(line)
         sys.stdout.flush()
     except OSError as error:
-        # A reader that stops early (``| head``) closes the pipe: EPIPE, or EINVAL on
-        # Windows. Stop quietly, as the Python signal documentation recommends.
+        # Windows may report EINVAL instead of EPIPE for a closed reader.
         if not isinstance(error, BrokenPipeError) and error.errno != errno.EINVAL:
             raise
-        # When stdout is not a real file (embedded use) there is nothing left to silence.
-        with contextlib.suppress(OSError, ValueError):
-            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        _discard_stdout()
         return 1
     return code

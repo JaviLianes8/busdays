@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from datetime import date
-from enum import Enum
+from enum import Enum, EnumMeta
+from typing import cast
 
 from busdays._kernel import MAX_ORDINAL, MIN_ORDINAL, Kernel
 
@@ -11,11 +12,22 @@ from busdays._kernel import MAX_ORDINAL, MIN_ORDINAL, Kernel
 _ALIASES = {"forward": "following", "backward": "preceding"}
 
 
-class Roll(str, Enum):
+class _RollMeta(EnumMeta):
+    def __call__(cls, value: object) -> Roll:  # type: ignore[override]
+        # Enum formats the original value even when _missing_ raises an error.
+        return cast("type[Roll]", cls)._missing_(value)
+
+
+class Roll(str, Enum, metaclass=_RollMeta):
     """A business day convention, named as in numpy where numpy has it.
 
     ``Roll("modified_following")``, ``Roll("ModifiedFollowing")`` and numpy's
     ``"forward"`` and ``"backward"`` are all accepted.
+
+    >>> str(Roll("modified_following"))
+    'modifiedfollowing'
+
+    Unknown values raise ``ValueError`` without quoting the input.
     """
 
     FOLLOWING = "following"
@@ -31,22 +43,25 @@ class Roll(str, Enum):
         return self.value
 
     @classmethod
-    def _missing_(cls, value: object) -> Roll | None:
-        if not isinstance(value, str):
-            return None
-        key = "".join(char for char in value.lower() if char not in "_- ")
+    def _missing_(cls, value: object) -> Roll:
+        if not issubclass(type(value), str):
+            raise ValueError("unknown roll: expected a convention name")
+        key = "".join(char for char in str.lower(cast(str, value)) if char not in "_- ")
         key = _ALIASES.get(key, key)
-        return next((member for member in cls if member.value == key), None)
+        for member in cls:
+            if member.value == key:
+                return member
+        raise ValueError("unknown roll: expected a convention name")
 
 
 def parse_roll(value: Roll | str) -> Roll:
-    if not isinstance(value, str):
-        raise TypeError(f"roll must be a Roll or a string, not {type(value).__name__}")
+    if not issubclass(type(value), str):
+        raise TypeError("roll must be a Roll or a string")
     try:
         return Roll(value)
     except ValueError:
         names = ", ".join(member.value for member in Roll)
-        raise ValueError(f"unknown roll {value!r}; expected one of {names}") from None
+        raise ValueError(f"unknown roll; expected one of {names}") from None
 
 
 def _month(ordinal: int) -> tuple[int, int] | None:
@@ -65,7 +80,7 @@ def adjust(kernel: Kernel, ordinal: int, roll: Roll) -> int:
     if roll is Roll.UNADJUSTED or kernel.is_business(ordinal):
         return ordinal
     if roll is Roll.RAISE:
-        raise ValueError(f"{date.fromordinal(ordinal)} is not a business day")
+        raise ValueError("the date is not a business day")
     if roll in (Roll.PRECEDING, Roll.MODIFIED_PRECEDING):
         earlier = kernel.preceding(ordinal)
         if roll is Roll.PRECEDING or _month(earlier) == _month(ordinal):
@@ -84,3 +99,19 @@ def adjust(kernel: Kernel, ordinal: int, roll: Roll) -> int:
     if roll is Roll.HALF_MONTH_MODIFIED_FOLLOWING and same_month:
         same_month = not (_day(ordinal) <= 15 < _day(later))
     return later if same_month else kernel.preceding(ordinal)
+
+
+def offset(kernel: Kernel, ordinal: int, steps: int, roll: Roll | str | None) -> int:
+    """Count from an ordinal; an explicit convention first adjusts the start."""
+    if roll is not None:
+        rolled = adjust(kernel, ordinal, parse_roll(roll))
+        if steps == 0:
+            return rolled
+        if not kernel.is_business(rolled):
+            raise ValueError(
+                "the unadjusted start is not a business day, so there is nothing to count from"
+            )
+        return kernel.nth(kernel.before(rolled) + 1 + steps)
+    if steps > 0:
+        return kernel.nth(kernel.before(ordinal + 1) + steps)
+    return kernel.nth(kernel.before(ordinal) + steps + 1)

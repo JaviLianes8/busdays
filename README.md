@@ -1,5 +1,7 @@
 # busdays
 
+[![Lianes8 Certified](https://lianes8studio.com/certified/lianes8-certified-badge.svg)](https://lianes8studio.com/certified)
+
 Zero-dependency business-day arithmetic with a configurable weekend mask and optional
 holidays: offsets, counts, roll conventions and month helpers.
 
@@ -45,8 +47,9 @@ add_business_days(date(2026, 1, 1), 1, weekend=(4, 5))  # -> date(2026, 1, 4)
 
 ### A calendar, built once
 
-A `Calendar` checks and sorts the weekend and holidays once; after that, counts and
-offsets take logarithmic time, so a million business days cost the same as one. The
+A `Calendar` checks and sorts the weekend and holidays once. With H holidays, the
+count bound is `O(log(H+1))` and the offset bound is `O(log(H+1)^2)`. Neither bound
+grows with the distance between dates. The
 module-level functions build a calendar on every call, which costs O(H log H) for H
 holidays: build a `Calendar` yourself when you ask many questions of the same holidays.
 `business_days()` yields one date at a time, so it costs time in the number of days
@@ -72,9 +75,9 @@ gulf.weekmask  # -> '1111001'
 
 ### Roll conventions
 
-`roll` moves a date that is not a business day; a business day is never moved. The
-conventions are the ISDA ones (following, modified following, preceding) and the common
-non-ISDA ones (modified preceding, half-month modified following, nearest, unadjusted),
+`roll` moves a date that is not a business day; a business day is never moved. The conventions include following, modified following, preceding, modified preceding,
+half-month modified following, nearest and unadjusted, as defined by
+[QuantLib](https://github.com/lballabio/QuantLib/blob/master/ql/time/businessdayconvention.hpp),
 plus `raise`. Names are forgiving: `"modified_following"`, `"ModifiedFollowing"` and
 numpy's `"forward"` and `"backward"` all work. numpy's `"nat"` has no `date`
 equivalent and is refused.
@@ -98,7 +101,7 @@ uk.add_business_days(saturday, 1, roll="modifiedfollowing")  # -> date(2026, 2, 
 - Weekday integers follow `date.weekday()`: Monday is `0`, Sunday is `6`, and the default
   weekend is `(5, 6)`.
 - Without `roll`, `add_business_days` counts only the days it lands on: the start need
-  not be a business day, `0` returns the start unchanged, and any other count lands on a
+  not be a business day, `0` returns the same calendar date, and any other count lands on a
   business day. That is numpy's `backward` roll for forward steps and `forward` roll for
   backward steps.
 - `business_days_between(a, b)` counts `[a, b)` and is antisymmetric: swapping the dates
@@ -127,18 +130,24 @@ input). Bad input exits with status 2. `python -m busdays` works too.
 
 ## Why
 
-Business-day math keeps getting reinvented because the existing options pull their
-weight the wrong way. `numpy.busday_offset` and `busday_count` require numpy for a
-few lines of date math. `workalendar` and `python-holidays` are large and opinionated:
-they ship their own regional calendars, which is the opposite of what you want when
-the holidays come from your own database. This library is the small, pure primitive in
-between: you pass the weekend mask and the holiday set, it does the arithmetic, and it
-depends on nothing but the standard library. Its results are checked against numpy in
-the test suite.
+Use busdays when your application already supplies its holidays and needs scalar
+`datetime.date` arithmetic without runtime dependencies. NumPy's
+[`busday_offset`](https://numpy.org/doc/stable/reference/generated/numpy.busday_offset.html)
+and [`busday_count`](https://numpy.org/doc/stable/reference/generated/numpy.busday_count.html)
+are a better fit when you already use NumPy arrays or need vectorized operations.
+Busdays keeps counts antisymmetric, supports nearest and half-month roll conventions,
+and includes a command line interface. It does not discover regional holidays for you.
+
+## Documentation
+
+The [GUIDE](https://github.com/JaviLianes8/busdays/blob/main/GUIDE.md) describes every
+contract, error and roll convention. The
+[CHANGELOG](https://github.com/JaviLianes8/busdays/blob/main/CHANGELOG.md) records release
+changes, including the upgrade from 0.2.0.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/JaviLianes8/busdays/blob/main/LICENSE).
 
 ## Links
 

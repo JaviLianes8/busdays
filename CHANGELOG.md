@@ -6,6 +6,58 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-10
+
+### Stable
+
+- The eleven public exports, their argument names/defaults, calendar normalization,
+  half-open antisymmetric counts, offsets, roll conventions and CLI commands.
+- Runnable public docstrings, full API guide, seeded reference comparisons, wheel
+  installation and upgrade checks, and a typed, dependency-free distribution.
+
+### Changed
+
+- `Roll` normalizes string contents without invoking a subclass's `lower` override,
+  preventing unexpected exceptions or selection of a different convention.
+- Regression tests also enforce normalization from string contents when subclasses
+  override `__str__`, `__iter__` or `replace`, preserving the existing behavior.
+- Regression tests cover misleading and raising `__getitem__`, `strip`, `encode`
+  and `__format__` overrides during roll normalization, preserving existing behavior.
+- Regression tests cover misleading and raising `casefold`, `lstrip`, `rstrip`
+  and `translate` overrides during roll normalization, preserving existing behavior.
+- Regression tests enforce the CLI argument limit through process arguments and
+  real module invocations, including rejection before help output.
+- Invalid `Roll` construction rejects deeply nested values with a bounded `ValueError`
+  without formatting the input, preserving convention names, aliases and enum members.
+- CLI invocations accept at most 4096 arguments, excluding the executable name,
+  and reject larger inputs before parsing to bound repeated-option copying. Use
+  holiday files for larger date sets; file contents have no new date-count limit.
+- The `Calendar.holidays` docstring imports `date` so ordinary doctest execution works.
+- Regression tests enforce aggregation and validation of every repeated holiday file.
+- Integer-like arguments are annotated `SupportsIndex`, matching existing runtime
+  support. Month helpers now use the normalized month when checking their result,
+  fixing `__index__` objects that do not also compare equal to a plain integer.
+- `first_business_day` rejects a fully closed month even when the next working date
+  falls in the same month of a later year, rather than returning that later date.
+- Invalid roll/weekmask values and type names are no longer echoed in validation
+  messages. Roll and month errors also omit the rejected date, year and month.
+  CLI errors omit invalid arguments and holiday file paths. Malformed files report
+  the line number; unreadable files report a UTF-8 error.
+- Huge CLI offsets fail with a bounded date-range diagnostic, without echoing the
+  integer. Leading zeros work even beyond Python's integer-string conversion limit.
+- All CLI stdout paths, including help and version, return 1 for a closed pipe
+  without an extra shutdown diagnostic. Other output errors still propagate.
+- Holiday records from files and stdin are decoded as UTF-8 and read incrementally.
+- Date subclasses use their civil-date fields, and date results are ordinary dates.
+  Text masks and roll names are normalized from their actual string contents.
+  Overlong weekmasks are rejected on the eighth item. Weekends and holidays
+  accept iterable inputs without asking them to report a class.
+- `Calendar` and `Roll` identify their public module as `busdays`. Base calendars
+  use the public constructor for new pickles, continue to read 0.2.0 pickles and
+  reject reinitialization. The accidental `annotations` export is removed.
+- Source archives contain library code and consumer documentation, excluding tests,
+  development tools and the upstream manifest. Those remain in the repository.
+
 ## [0.2.0]
 
 ### Added
