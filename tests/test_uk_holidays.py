@@ -1,6 +1,6 @@
 """Real holiday calendars: the GOV.UK bank holidays for the three UK jurisdictions.
 
-Dates come from https://www.gov.uk/bank-holidays.json (fetched 2026-10-14, pinned in
+Dates come from https://www.gov.uk/bank-holidays.json (fetch date and hash pinned in
 data/upstream/MANIFEST.json, not committed). The expected answers in the hand-labelled
 tests are worked out by hand from a 2026 wall calendar.
 """

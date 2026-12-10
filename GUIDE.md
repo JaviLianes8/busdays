@@ -64,10 +64,13 @@ range if the final offset brings the result back into range.
 
 ## Types and errors
 
-Dates must be `datetime.date`; `datetime.datetime` is rejected. Integer arguments
+Dates must be `datetime.date`; `datetime.datetime` is rejected. Date subclasses
+are read by their civil-date fields without calling subclass overrides. Date
+results are ordinary `datetime.date` objects. Integer arguments
 (counts, weekday numbers, years and months) accept `SupportsIndex`, including NumPy
 integers. Booleans are rejected except as weekmask flags. Weekmask sequences accept
 seven 0/1 values or bools, including NumPy integer and boolean arrays at runtime.
+A string mask is interpreted from its contents; an eighth flag makes a mask invalid.
 User-defined iterators and conversion methods are responsible for their own behavior;
 exceptions they raise can propagate.
 
@@ -98,12 +101,14 @@ option and separate value counts as one argument; `--holiday=2026-01-05` counts 
 one. Larger invocations fail with exit status 2 before argument parsing. Use holiday
 files for large date sets; this limit does not restrict the number of dates in a file.
 
-Holiday files are UTF-8, optionally beginning with a byte order mark, with one ISO date
-per line. Blank lines and text after `#` are ignored. `--holidays -` reads stdin once.
+Holiday files and standard input are UTF-8, optionally beginning with a byte order
+mark, with one ISO date per line. Blank lines and text after `#` are ignored.
+`--holidays -` reads stdin at most once. Records are read in order.
 Errors report a line number without echoing the file path or invalid contents.
 Exit status is 0 for success, 1 for `is` on a nonbusiness day or a closed output pipe,
-and 2 for invalid input. A closed pipe replaces stdout with an in-memory sink before
-returning; an embedded caller should restore its stream before invoking the CLI again.
+and 2 for invalid input. A closed pipe suppresses further stdout writes, including
+the interpreter's shutdown flush; this also applies to help and version output.
+The CLI is intended to run in its own process.
 
 ## Upgrading from 0.2.0
 
@@ -116,7 +121,9 @@ working date is in the same month of a later year. Diagnostic text omits invalid
 values and file paths. Huge CLI counts fail with a bounded message; arbitrarily many
 leading zeros remain valid.
 Class metadata and new pickles use the public `busdays` module; existing 0.2.0
-calendar pickles still load. The accidental top-level `annotations` attribute is
+calendar pickles still load. Base calendars serialize their weekend and holidays
+through the public constructor, independent of the private representation.
+An initialized calendar cannot be reinitialized. The accidental top-level `annotations` attribute is
 removed. Source distributions contain only library code and consumer documentation;
 tests and source-fetch tools remain in the GitHub repository.
 

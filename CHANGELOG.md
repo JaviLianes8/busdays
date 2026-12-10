@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-11-01
+## [1.0.0] - 2026-12-10
 
 ### Stable
 
@@ -44,11 +44,15 @@ All notable changes to this project are documented here. The format follows
   holiday files report the line number, and unreadable files report a UTF-8 error.
 - Huge CLI offsets fail with a bounded date-range diagnostic, without echoing the
   integer. Leading zeros work even beyond Python's integer-string conversion limit.
-- Closed output pipes replace stdout with an in-memory sink, avoiding another failing
-  shutdown flush and an open file descriptor. Embedded callers must restore stdout
-  before reuse.
-- `Calendar` and `Roll` identify their public module as `busdays`; old calendar
-  pickles remain readable. The accidental `annotations` export is removed.
+- All CLI stdout paths, including help and version, return 1 for a closed pipe
+  without an extra shutdown diagnostic. Other output errors still propagate.
+- Holiday records from files and stdin are decoded as UTF-8 and read incrementally.
+- Date subclasses use their civil-date fields, and date results are ordinary dates.
+  Text masks and roll names are normalized from their actual string contents.
+  Overlong weekmasks are rejected on the eighth item.
+- `Calendar` and `Roll` identify their public module as `busdays`. Base calendars
+  use the public constructor for new pickles, continue to read 0.2.0 pickles and
+  reject reinitialization. The accidental `annotations` export is removed.
 - Source archives contain library code and consumer documentation, excluding tests,
   development tools and the upstream manifest. Those remain in the repository.
 

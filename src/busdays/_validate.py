@@ -6,22 +6,23 @@ import operator
 import re
 from collections.abc import Iterable, Sequence
 from datetime import date, datetime
-from typing import SupportsIndex
+from itertools import islice
+from typing import SupportsIndex, cast
 
 DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 _NAME_RUN = re.compile(r"\s*([A-Za-z]{3})\s*")
 
 
-def check_date(value: object, name: str) -> date:
-    # A datetime is a date subclass that never compares equal to a plain date, so a
-    # datetime holiday would silently never match: refuse it instead.
-    if not isinstance(value, date) or isinstance(value, datetime):
+def date_ordinal(value: object, name: str) -> int:
+    # The calendar uses civil-date fields, not hooks supplied by a date subclass.
+    kind = type(value)
+    if not issubclass(kind, date) or issubclass(kind, datetime):
         raise TypeError(f"{name} must be a datetime.date (not datetime)")
-    return value
+    return date.toordinal(cast(date, value))
 
 
 def check_int(value: object, name: str) -> int:
-    if isinstance(value, bool):
+    if type(value) is bool:
         raise TypeError(f"{name} must be an integer, not bool")
     try:
         return operator.index(value)  # type: ignore[arg-type]
@@ -44,11 +45,13 @@ def weekend_mask(weekend: Iterable[SupportsIndex]) -> tuple[bool, ...]:
 
 def parse_weekmask(weekmask: str | Sequence[bool | int]) -> tuple[bool, ...]:
     """Working-day mask from numpy's weekmask forms: "1111100", "Mon Tue", or seven flags."""
-    if isinstance(weekmask, str):
+    if issubclass(type(weekmask), str):
+        weekmask = str.__str__(cast(str, weekmask))
         if re.fullmatch(r"[01]{7}", weekmask):
             return tuple(char == "1" for char in weekmask)
         return _parse_day_names(weekmask)
-    flags = [_flag(flag) for flag in weekmask]
+    # An eighth item is enough to reject an overlong input, even if it is lazy.
+    flags = [_flag(flag) for flag in islice(weekmask, 8)]
     if len(flags) != 7 or None in flags:
         raise ValueError("a weekmask sequence must hold seven 0/1 or bool values, Monday first")
     return tuple(bool(flag) for flag in flags)
@@ -88,7 +91,7 @@ def holiday_ordinals(holidays: Iterable[date] | None, mask: tuple[bool, ...]) ->
         raise TypeError("holidays must be an iterable of datetime.date values")
     found = set()
     for day in holidays:
-        ordinal = check_date(day, "a holiday").toordinal()
+        ordinal = date_ordinal(day, "a holiday")
         if mask[(ordinal + 6) % 7]:
             found.add(ordinal)
     return tuple(sorted(found))

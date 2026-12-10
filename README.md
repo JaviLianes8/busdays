@@ -100,7 +100,7 @@ uk.add_business_days(saturday, 1, roll="modifiedfollowing")  # -> date(2026, 2, 
 - Weekday integers follow `date.weekday()`: Monday is `0`, Sunday is `6`, and the default
   weekend is `(5, 6)`.
 - Without `roll`, `add_business_days` counts only the days it lands on: the start need
-  not be a business day, `0` returns the start unchanged, and any other count lands on a
+  not be a business day, `0` returns the same calendar date, and any other count lands on a
   business day. That is numpy's `backward` roll for forward steps and `forward` roll for
   backward steps.
 - `business_days_between(a, b)` counts `[a, b)` and is antisymmetric: swapping the dates

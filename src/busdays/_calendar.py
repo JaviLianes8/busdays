@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Sequence
 from datetime import date
-from typing import SupportsIndex
+from typing import SupportsIndex, cast
 
 from busdays._kernel import Kernel, to_date
 from busdays._months import iterate, month_day
 from busdays._roll import Roll, adjust, parse_roll
 from busdays._validate import (
-    check_date,
     check_int,
+    date_ordinal,
     holiday_ordinals,
     parse_weekmask,
     weekend_mask,
@@ -38,6 +38,8 @@ class Calendar:
         weekend: Iterable[SupportsIndex] = DEFAULT_WEEKEND,
         holidays: Iterable[date] | None = None,
     ) -> None:
+        if hasattr(self, "_kernel"):
+            raise AttributeError("a calendar is already initialized")
         mask = weekend_mask(weekend)
         self._kernel = Kernel(mask, holiday_ordinals(holidays, mask))
 
@@ -85,12 +87,19 @@ class Calendar:
         return tuple(date.fromordinal(ordinal) for ordinal in self._kernel.holidays)
 
     def __eq__(self, other: object) -> bool:
-        if not isinstance(other, Calendar):
+        if not issubclass(type(other), Calendar):
             return NotImplemented
+        other = cast(Calendar, other)
         return (self._kernel.mask, self._kernel.holidays) == (
             other._kernel.mask,
             other._kernel.holidays,
         )
+
+    def __reduce_ex__(self, protocol: SupportsIndex) -> str | tuple[object, ...]:
+        if type(self) is not Calendar:
+            return cast("str | tuple[object, ...]", super().__reduce_ex__(protocol))
+        # Base instances use the public constructor, independent of the kernel layout.
+        return (Calendar, (self.weekend, self.holidays))
 
     def __hash__(self) -> int:
         return hash((self._kernel.mask, self._kernel.holidays))
@@ -104,7 +113,7 @@ class Calendar:
         >>> Calendar().is_business_day(date(2026, 1, 3))
         False
         """
-        return self._kernel.is_business(check_date(day, "day").toordinal())
+        return self._kernel.is_business(date_ordinal(day, "day"))
 
     def add_business_days(
         self, start: date, n: SupportsIndex, *, roll: Roll | str | None = None
@@ -119,7 +128,7 @@ class Calendar:
         >>> Calendar().add_business_days(date(2026, 1, 2), 1)
         datetime.date(2026, 1, 5)
         """
-        ordinal = check_date(start, "start").toordinal()
+        ordinal = date_ordinal(start, "start")
         steps = check_int(n, "n")
         kernel = self._kernel
         if roll is not None:
@@ -132,7 +141,7 @@ class Calendar:
                 )
             return to_date(kernel.nth(kernel.before(rolled) + 1 + steps))
         if steps == 0:
-            return start
+            return start if type(start) is date else to_date(ordinal)
         if steps > 0:
             return to_date(kernel.nth(kernel.before(ordinal + 1) + steps))
         return to_date(kernel.nth(kernel.before(ordinal) + steps + 1))
@@ -145,8 +154,8 @@ class Calendar:
         >>> Calendar().business_days_between(date(2026, 1, 5), date(2026, 1, 12))
         5
         """
-        start = check_date(a, "a").toordinal()
-        return self._kernel.count(start, check_date(b, "b").toordinal())
+        start = date_ordinal(a, "a")
+        return self._kernel.count(start, date_ordinal(b, "b"))
 
     def next_business_day(self, day: date) -> date:
         """Return the first business day strictly after ``day``.
@@ -170,7 +179,7 @@ class Calendar:
         >>> Calendar().roll(date(2026, 1, 31), "modifiedfollowing")
         datetime.date(2026, 1, 30)
         """
-        ordinal = check_date(day, "day").toordinal()
+        ordinal = date_ordinal(day, "day")
         return to_date(adjust(self._kernel, ordinal, parse_roll(convention)))
 
     def business_days(self, start: date, stop: date) -> Iterator[date]:
@@ -179,8 +188,8 @@ class Calendar:
         >>> list(Calendar().business_days(date(2026, 1, 2), date(2026, 1, 5)))
         [datetime.date(2026, 1, 2)]
         """
-        first = check_date(start, "start").toordinal()
-        last = check_date(stop, "stop").toordinal()
+        first = date_ordinal(start, "start")
+        last = date_ordinal(stop, "stop")
         return iterate(self._kernel, first, last)
 
     def first_business_day(self, year: SupportsIndex, month: SupportsIndex) -> date:

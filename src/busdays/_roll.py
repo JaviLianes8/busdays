@@ -44,9 +44,9 @@ class Roll(str, Enum, metaclass=_RollMeta):
 
     @classmethod
     def _missing_(cls, value: object) -> Roll:
-        if not isinstance(value, str):
+        if not issubclass(type(value), str):
             raise ValueError("unknown roll: expected a convention name")
-        key = "".join(char for char in str.lower(value) if char not in "_- ")
+        key = "".join(char for char in str.lower(cast(str, value)) if char not in "_- ")
         key = _ALIASES.get(key, key)
         for member in cls:
             if member.value == key:
@@ -55,7 +55,7 @@ class Roll(str, Enum, metaclass=_RollMeta):
 
 
 def parse_roll(value: Roll | str) -> Roll:
-    if not isinstance(value, str):
+    if not issubclass(type(value), str):
         raise TypeError("roll must be a Roll or a string")
     try:
         return Roll(value)

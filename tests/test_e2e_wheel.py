@@ -25,6 +25,7 @@ MODULES = (
     "_calendar",
     "_cli",
     "_core",
+    "_holiday_io",
     "_kernel",
     "_months",
     "_roll",
@@ -95,6 +96,21 @@ def test_wheel_installs_and_the_script_works(tmp_path: Path) -> None:
     assert done.returncode == 2 and "years 1 to 9999" in done.stderr
     version = _run([str(script), "--version"])
     assert version.stdout.strip() == f"busdays {busdays.__version__}"
+    for command in ([str(script)], [str(python), "-I", "-m", "busdays"]):
+        for args in (["--help"], ["--version"], ["is", "2026-01-02"]):
+            reader, writer = os.pipe()
+            os.close(reader)
+            try:
+                closed = subprocess.run(
+                    [*command, *args],
+                    stdout=writer,
+                    stderr=subprocess.PIPE,
+                    timeout=30,
+                    check=False,
+                )
+            finally:
+                os.close(writer)
+            assert (closed.returncode, closed.stderr) == (1, b""), args
 
     probe = (
         "import datetime as d, busdays as b; "

@@ -88,7 +88,7 @@ def test_upgrade_from_pypi_preserves_valid_results(tmp_path: Path) -> None:
     bindir = environment / ("Scripts" if os.name == "nt" else "bin")
     python = str(bindir / ("python.exe" if os.name == "nt" else "python"))
     cli = str(bindir / ("busdays.exe" if os.name == "nt" else "busdays"))
-    run([python, "-m", "pip", "install", "busdays==0.2.0"], tmp_path)
+    run([python, "-m", "pip", "install", "--no-cache-dir", "busdays==0.2.0"], tmp_path)
     assert run([cli, "--version"], tmp_path).stdout.strip() == "busdays 0.2.0"
     before = run([python, "-I", "-c", PROBE], tmp_path).stdout
     run([python, "-m", "pip", "install", "--upgrade", "--no-index", str(wheel)], tmp_path)
