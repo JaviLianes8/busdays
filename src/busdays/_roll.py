@@ -99,3 +99,19 @@ def adjust(kernel: Kernel, ordinal: int, roll: Roll) -> int:
     if roll is Roll.HALF_MONTH_MODIFIED_FOLLOWING and same_month:
         same_month = not (_day(ordinal) <= 15 < _day(later))
     return later if same_month else kernel.preceding(ordinal)
+
+
+def offset(kernel: Kernel, ordinal: int, steps: int, roll: Roll | str | None) -> int:
+    """Count from an ordinal; an explicit convention first adjusts the start."""
+    if roll is not None:
+        rolled = adjust(kernel, ordinal, parse_roll(roll))
+        if steps == 0:
+            return rolled
+        if not kernel.is_business(rolled):
+            raise ValueError(
+                "the unadjusted start is not a business day, so there is nothing to count from"
+            )
+        return kernel.nth(kernel.before(rolled) + 1 + steps)
+    if steps > 0:
+        return kernel.nth(kernel.before(ordinal + 1) + steps)
+    return kernel.nth(kernel.before(ordinal) + steps + 1)

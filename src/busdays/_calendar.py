@@ -8,7 +8,7 @@ from typing import SupportsIndex, cast
 
 from busdays._kernel import Kernel, to_date
 from busdays._months import iterate, month_day
-from busdays._roll import Roll, adjust, parse_roll
+from busdays._roll import Roll, adjust, offset, parse_roll
 from busdays._validate import (
     check_int,
     date_ordinal,
@@ -131,20 +131,9 @@ class Calendar:
         ordinal = date_ordinal(start, "start")
         steps = check_int(n, "n")
         kernel = self._kernel
-        if roll is not None:
-            rolled = adjust(kernel, ordinal, parse_roll(roll))
-            if steps == 0:
-                return to_date(rolled)
-            if not kernel.is_business(rolled):
-                raise ValueError(
-                    "the unadjusted start is not a business day, so there is nothing to count from"
-                )
-            return to_date(kernel.nth(kernel.before(rolled) + 1 + steps))
-        if steps == 0:
+        if steps == 0 and roll is None:
             return start if type(start) is date else to_date(ordinal)
-        if steps > 0:
-            return to_date(kernel.nth(kernel.before(ordinal + 1) + steps))
-        return to_date(kernel.nth(kernel.before(ordinal) + steps + 1))
+        return to_date(offset(kernel, ordinal, steps, roll))
 
     def business_days_between(self, a: date, b: date) -> int:
         """Count business days in the half-open interval ``[a, b)``.

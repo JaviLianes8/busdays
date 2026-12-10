@@ -70,3 +70,24 @@ def test_holiday_iterables_only_need_the_iteration_protocol() -> None:
 
 def test_weekend_iterables_only_need_the_iteration_protocol() -> None:
     assert Calendar(weekend=WeekendRecords()).weekend == (4, 5)
+
+
+@pytest.mark.parametrize("method", ["first_business_day", "last_business_day"])
+@pytest.mark.parametrize(
+    ("year", "month", "rejected"),
+    [
+        (10**60, 5, 10**60),
+        (-(10**60), 5, -(10**60)),
+        (2026, 10**60, 10**60),
+        (2026, -(10**60), -(10**60)),
+    ],
+    ids=["positive-year", "negative-year", "positive-month", "negative-month"],
+)
+def test_huge_month_components_raise_overflow_without_echo(
+    method: str, year: int, month: int, rejected: int
+) -> None:
+    with pytest.raises(OverflowError) as failure:
+        getattr(Calendar(), method)(year, month)
+    assert type(failure.value) is OverflowError
+    assert str(failure.value) == "year or month exceeds the supported integer range"
+    assert str(rejected) not in str(failure.value)
