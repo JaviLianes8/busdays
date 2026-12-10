@@ -174,7 +174,9 @@ class Calendar:
         return self.add_business_days(day, -1)
 
     def roll(self, day: date, convention: Roll | str = Roll.FOLLOWING) -> date:
-        """Move ``day`` to a business day by ``convention``; a business day stays put.
+        """Adjust ``day`` according to ``convention``.
+
+        ``UNADJUSTED`` keeps the same date even when it is not a business day.
 
         >>> Calendar().roll(date(2026, 1, 31), "modifiedfollowing")
         datetime.date(2026, 1, 30)

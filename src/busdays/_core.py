@@ -90,7 +90,9 @@ def roll(
     weekend: Iterable[SupportsIndex] = DEFAULT_WEEKEND,
     holidays: Iterable[date] | None = None,
 ) -> date:
-    """Move ``day`` to a business day by ``convention``; a business day stays put.
+    """Adjust ``day`` according to ``convention``.
+
+    ``UNADJUSTED`` keeps the same date even when it is not a business day.
 
     >>> roll(date(2026, 1, 31), "modifiedfollowing")
     datetime.date(2026, 1, 30)

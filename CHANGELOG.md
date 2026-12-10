@@ -40,8 +40,9 @@ All notable changes to this project are documented here. The format follows
 - `first_business_day` rejects a fully closed month even when the next working date
   falls in the same month of a later year, rather than returning that later date.
 - Invalid roll/weekmask values and type names are no longer echoed in validation
-  messages. CLI errors omit invalid arguments and holiday file paths; malformed
-  holiday files report the line number, and unreadable files report a UTF-8 error.
+  messages. Roll and month errors also omit the rejected date, year and month.
+  CLI errors omit invalid arguments and holiday file paths. Malformed files report
+  the line number; unreadable files report a UTF-8 error.
 - Huge CLI offsets fail with a bounded date-range diagnostic, without echoing the
   integer. Leading zeros work even beyond Python's integer-string conversion limit.
 - All CLI stdout paths, including help and version, return 1 for a closed pipe
@@ -49,7 +50,8 @@ All notable changes to this project are documented here. The format follows
 - Holiday records from files and stdin are decoded as UTF-8 and read incrementally.
 - Date subclasses use their civil-date fields, and date results are ordinary dates.
   Text masks and roll names are normalized from their actual string contents.
-  Overlong weekmasks are rejected on the eighth item.
+  Overlong weekmasks are rejected on the eighth item. Weekends and holidays
+  accept iterable inputs without asking them to report a class.
 - `Calendar` and `Roll` identify their public module as `busdays`. Base calendars
   use the public constructor for new pickles, continue to read 0.2.0 pickles and
   reject reinitialization. The accidental `annotations` export is removed.

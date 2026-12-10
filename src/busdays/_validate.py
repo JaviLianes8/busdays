@@ -32,7 +32,7 @@ def check_int(value: object, name: str) -> int:
 
 def weekend_mask(weekend: Iterable[SupportsIndex]) -> tuple[bool, ...]:
     """Working-day mask, Monday first, from the weekday numbers that are days off."""
-    if isinstance(weekend, (str, bytes)):
+    if issubclass(type(weekend), (str, bytes)):
         raise TypeError("weekend must be weekday numbers; use Calendar.from_weekmask for a string")
     off = set()
     for day in weekend:
@@ -87,7 +87,7 @@ def holiday_ordinals(holidays: Iterable[date] | None, mask: tuple[bool, ...]) ->
     """Sorted unique ordinals of the holidays that fall on a working weekday."""
     if holidays is None:
         return ()
-    if isinstance(holidays, (str, bytes, date)):
+    if issubclass(type(holidays), (str, bytes, date)):
         raise TypeError("holidays must be an iterable of datetime.date values")
     found = set()
     for day in holidays:

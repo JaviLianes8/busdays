@@ -47,8 +47,9 @@ add_business_days(date(2026, 1, 1), 1, weekend=(4, 5))  # -> date(2026, 1, 4)
 
 ### A calendar, built once
 
-A `Calendar` checks and sorts the weekend and holidays once; after that, counts and
-offsets take logarithmic time, so a million business days cost the same as one. The
+A `Calendar` checks and sorts the weekend and holidays once. With H holidays, the
+count bound is `O(log(H+1))` and the offset bound is `O(log(H+1)^2)`. Neither bound
+grows with the distance between dates. The
 module-level functions build a calendar on every call, which costs O(H log H) for H
 holidays: build a `Calendar` yourself when you ask many questions of the same holidays.
 `business_days()` yields one date at a time, so it costs time in the number of days

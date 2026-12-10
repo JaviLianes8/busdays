@@ -63,7 +63,7 @@ def test_a_business_day_is_never_moved() -> None:
 
 
 def test_raise_rejects_a_non_business_day() -> None:
-    with pytest.raises(ValueError, match="2026-01-03 is not a business day"):
+    with pytest.raises(ValueError, match="not a business day"):
         roll(date(2026, 1, 3), Roll.RAISE)
 
 

@@ -80,7 +80,7 @@ def adjust(kernel: Kernel, ordinal: int, roll: Roll) -> int:
     if roll is Roll.UNADJUSTED or kernel.is_business(ordinal):
         return ordinal
     if roll is Roll.RAISE:
-        raise ValueError(f"{date.fromordinal(ordinal)} is not a business day")
+        raise ValueError("the date is not a business day")
     if roll in (Roll.PRECEDING, Roll.MODIFIED_PRECEDING):
         earlier = kernel.preceding(ordinal)
         if roll is Roll.PRECEDING or _month(earlier) == _month(ordinal):

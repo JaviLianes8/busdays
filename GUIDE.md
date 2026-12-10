@@ -25,7 +25,7 @@ keyword-only `weekend` and `holidays` and build a calendar per call.
 | `business_days_between(a, b)` | Counts `[a, b)`. Reversing the dates negates the forward count. |
 | `next_business_day(day)` | First business day strictly after the date. |
 | `prev_business_day(day)` | Last business day strictly before the date. |
-| `roll(day, convention=Roll.FOLLOWING)` | Adjusts a nonbusiness date by a convention. |
+| `roll(day, convention=Roll.FOLLOWING)` | Adjusts a date according to the convention; `UNADJUSTED` keeps even a nonbusiness date. |
 | `business_days(start, stop)` | Iterator over `[start, stop)` in increasing order; empty if stop is not after start. Validates dates before returning the iterator. |
 | `first_business_day(year, month)` | First business day within the month. |
 | `last_business_day(year, month)` | Last business day within the month. |
